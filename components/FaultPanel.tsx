@@ -317,7 +317,6 @@ export function FaultPanel({
   vehicle,
   values,
   live,
-  busy,
   faults,
   pending,
   readiness,
@@ -332,7 +331,6 @@ export function FaultPanel({
   vehicle: string;
   values: Values;
   live: boolean;
-  busy: boolean;
   faults: Fault[] | null;
   pending: Fault[] | null;
   readiness: Readiness | null;

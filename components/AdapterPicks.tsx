@@ -11,6 +11,7 @@ const readsWith = (p: AdapterPick) =>
 /** The shop depends on where the person is; decided in the browser, after the static page loads. */
 function useLocale() {
   const [locale, setLocale] = useState("en-US");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the static page can't know the browser's language
   useEffect(() => setLocale(navigator.language), []);
   return locale;
 }

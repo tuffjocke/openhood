@@ -14,8 +14,9 @@ It is a static Next.js site hosted on GitHub Pages. There is no backend.
 npm install
 npm run dev         # http://localhost:3000, use "Simulator" when no car is connected
 npm run typecheck
+npm run lint        # ESLint with Next's rules (eslint.config.mjs)
 npm test            # contract tests: every profile against its own simulator
-npm run check       # typecheck + test + build. Run this before you say you are done.
+npm run check       # typecheck + lint + test + build. Run this before you say you are done.
 npm run openhood -- faults --profile generic-obd2   # CLI, simulator unless --port is given (docs/cli.md)
 npm run build:npm   # the npm package `openhood` (CLI + MCP server, one file) into dist/npm
 ```

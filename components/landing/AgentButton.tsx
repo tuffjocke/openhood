@@ -76,6 +76,7 @@ export function AgentButton({
   const watching = useRef<() => void>(undefined);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the static page can't know the device
     setDesktop(!/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent));
     const demo = () => setDemoFailed(demoFailure());
     demo();
