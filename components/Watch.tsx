@@ -1,5 +1,8 @@
 "use client";
 
+/* eslint-disable react-hooks/refs -- the stream fills buffers (traffic, chart points, when readings came)
+   in refs, without a render per event, and the page repaints them at 10 Hz. */
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CarCheck } from "@/core/checks";
 import type { TestRun } from "@/core/test-history";
@@ -59,7 +62,7 @@ export function Watch() {
   const checkStart = useRef(0);
   const traffic = useRef<string[]>([]);
   /** The token commands need, from the stream: only this page can read it. */
-  const token = useRef<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   /** When the last reading came in, on this page's clock. */
   const lastValues = useRef(0);
   /** Why the page's own last command didn't go through. */
@@ -94,7 +97,7 @@ export function Watch() {
         });
         traffic.current = e.traffic.slice(-LOG_LINES);
       } else if (e.type === "control") {
-        token.current = e.token;
+        setToken(e.token);
       } else if (e.type === "values") {
         const at = performance.now();
         lastValues.current = at;
@@ -145,16 +148,16 @@ export function Watch() {
   );
   const linkLine = view.adapter ? t(LINK_LINES[view.adapter] ?? view.adapter) : "";
   const checkDef = view.check ? profile?.checks?.find((c) => c.id === view.check!.id) : undefined;
-  const canSend = stream === "open" && token.current !== null;
+  const canSend = stream === "open" && token !== null;
 
   /** Send one test command to the server this page came from. */
   async function send(c: WatchCommand) {
-    if (!token.current) return;
+    if (!token) return;
     setSending(true);
     try {
       const r = await fetch(WATCH_COMMAND, {
         method: "POST",
-        headers: { "Content-Type": "application/json", [TOKEN_HEADER]: token.current },
+        headers: { "Content-Type": "application/json", [TOKEN_HEADER]: token },
         body: JSON.stringify(c),
       });
       setSendError(r.ok ? null : (await r.text()).trim());
@@ -288,7 +291,6 @@ export function Watch() {
                 vehicle=""
                 values={latest}
                 live={false}
-                busy={false}
                 faults={view.faults}
                 pending={view.pending}
                 readiness={view.readiness}

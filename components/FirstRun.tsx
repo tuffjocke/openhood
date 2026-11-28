@@ -34,6 +34,7 @@ function useDemoCar(profile: VehicleProfile, running: boolean) {
     if (!running) return;
     let alive = true;
     const s = new Session(profile, new SimulatedTransport(profile));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh demo each time it starts
     setValues({});
     setHistory({ points: {}, now: 0 });
     setFault(null);
@@ -138,7 +139,6 @@ function DemoFault({ fault, profile }: { fault: Fault; profile: VehicleProfile }
 export function FirstRun({
   page,
   loaded,
-  vehicle,
   selection,
   onSelect,
   profile,
@@ -154,7 +154,6 @@ export function FirstRun({
   page: "home" | "read";
   /** The saved car has been read from the browser. */
   loaded: boolean;
-  vehicle: string;
   selection: Selection;
   onSelect: (s: Selection) => void;
   profile: VehicleProfile;
@@ -197,12 +196,14 @@ export function FirstRun({
   const [ios, setIos] = useState(false);
   useEffect(() => {
     const ua = navigator.userAgent;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the static page can't know the device
     if (/Android|iPhone|iPod|Mobile/i.test(ua)) setDevice("phone");
     else if (/iPad|Tablet/i.test(ua)) setDevice("tablet");
     setIos(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
   }, []);
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage
       setHasAdapter(localStorage.getItem(ADAPTER_KEY) === "1");
     } catch {}
   }, []);
@@ -211,6 +212,7 @@ export function FirstRun({
   useEffect(() => {
     try {
       const v = localStorage.getItem(LINK_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage
       if (v === "usb" || v === "bluetooth") setVia(v);
     } catch {}
   }, []);

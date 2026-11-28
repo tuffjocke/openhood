@@ -80,6 +80,8 @@ export function Dial({
  * unevenly (fast ones often, slow ones seldom), so a fixed time makes needles jump; matching the gap
  * keeps each one sweeping steadily, the way a real gauge's needle follows the engine.
  */
+/* eslint-disable react-hooks/refs, react-hooks/purity -- the duration must be set in the same render as the
+   new angle, or the CSS transition starts with the old one; the clock is the point. */
 function useGlide(angle: number) {
   const last = useRef({ angle, t: 0, ms: 200 });
   if (angle !== last.current.angle) {
@@ -89,6 +91,7 @@ function useGlide(angle: number) {
   }
   return last.current.ms;
 }
+/* eslint-enable react-hooks/refs, react-hooks/purity */
 
 /** Battery voltage as a bar in the bottom gap of the scale, filling left to right. */
 function BatteryBar({ channel: c, value }: { channel: Channel; value: number | undefined }) {

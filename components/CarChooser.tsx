@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { addCarPrompt, carName, requestCarUrl, type CarDetails } from "@/core/add-car";
+import { addCarPrompt, requestCarUrl, type CarDetails } from "@/core/add-car";
 import Link from "next/link";
 import { allMakes, allModels, genericProfile, matches, tidyName } from "@/core/catalog";
 import type { VehicleProfile } from "@/core/profile";
@@ -128,10 +128,13 @@ export function CarChooser({
   useEffect(() => {
     if (!selection.make || !selection.model || !selection.year) return;
     if (selection.make === makeName && selection.model === canonical && String(selection.year) === year) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the saved car once it has loaded
     setMake(selection.make);
     setModel(selection.model);
     setYear(String(selection.year));
     setEditing(false);
+    // Only when the saved car changes, never while the person types (see above).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection.make, selection.model, selection.year]);
 
   const complete = !!makeName && !!typed && !!year;
@@ -154,6 +157,8 @@ export function CarChooser({
       if (same && selection.profileId === generic.id) return;
       onSelect({ ...car, profileId: generic.id, chosen: true });
     }
+    // Once per finished car: `car` and `found` are new objects every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [car?.make, car?.model, car?.year, found.length]);
 
   const supported = found.length > 0;

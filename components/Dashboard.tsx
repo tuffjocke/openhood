@@ -13,7 +13,7 @@ import {
 } from "@/core/history";
 import { mergeRuns, parseTestHistory, runsFor, testHistoryFile, TESTS_STORAGE, type TestRun } from "@/core/test-history";
 import { carReportUrl, reportUrl, trafficLines } from "@/core/report";
-import type { Channel, Fault, Readiness, Values } from "@/core/profile";
+import type { Fault, Readiness, Values } from "@/core/profile";
 import { openLink, WrongAdapterError, type ConnectVia } from "@/core/link/open";
 import { AdapterError } from "@/core/link/elm327";
 import { Session, StoppedAnswering, type TrafficEvent } from "@/core/session";
@@ -134,9 +134,11 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   const rows = useRef<string[]>([]);
   const recStart = useRef(0);
 
+  // Browser storage and APIs only exist after the static page hydrates.
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(VEHICLE_KEY) ?? "null") as Selection | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration
       if (saved && getProfile(saved.profileId)) setSelection({ ...saved, chosen: true });
     } catch {}
     setLoaded(true);
@@ -287,6 +289,7 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   // Load this car's fault history when the car changes.
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage, per car
       setFaultHistory(JSON.parse(localStorage.getItem(hKey) ?? "[]") as HistoryEntry[]);
     } catch {
       setFaultHistory([]);
@@ -331,6 +334,7 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   // Test runs stay in this browser only, like the fault history.
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage, after hydration
       setTestRuns(parseTestHistory(localStorage.getItem(TESTS_STORAGE) ?? "").runs);
     } catch {
       setTestRuns([]);
@@ -504,7 +508,6 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   const label = selectionLabel(selection, profile);
   // Empty for a generic profile: "I have a Generic OBD-II" would read oddly in the AI question.
   const vehicleText = selection.make ? [label.title, label.detail].filter(Boolean).join(" ") : "";
-  const rate = reads.current.length / 2;
   const readProblem = problem ? { message: problem, profile: profile.id, adapter, traffic: trafficLines(traffic.current.slice(-40)) } : null;
   const recSeconds = recording ? Math.floor((now - recStart.current) / 1000) : 0;
 
@@ -620,7 +623,6 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
         <FirstRun
           page={page}
           loaded={loaded}
-          vehicle={vehicleText}
           selection={selection}
           onSelect={pickVehicle}
           profile={profile}
@@ -703,7 +705,6 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
           vehicle={vehicleText}
           values={shownLatest}
           live={live}
-          busy={busy}
           faults={faults}
           pending={pending}
           readiness={readiness}
