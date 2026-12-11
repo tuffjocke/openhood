@@ -16,6 +16,14 @@ const SERVICES: BluetoothServiceUUID[] = [
   "e7810a71-73ae-499d-8c15-faa9aef0c3f2", // Vgate iCar Pro BLE and similar
 ];
 
+/** The adapter dropped the Bluetooth connection: out of range, unplugged, or its power went. */
+export class BluetoothLost extends Error {
+  constructor() {
+    super("The Bluetooth adapter disconnected. Check that it is still in the socket, then connect again.");
+    this.name = "BluetoothLost";
+  }
+}
+
 export class BluetoothTransport implements ByteStream {
   private device: BluetoothDevice | null = null;
   private tx: BluetoothRemoteGATTCharacteristic | null = null;
@@ -63,13 +71,25 @@ export class BluetoothTransport implements ByteStream {
     this.tx = null;
   }
 
+  /** The GATT connection went away under us (its typing only knows "connected"). */
+  private dropped() {
+    const gatt = this.device?.gatt as { connected?: boolean } | undefined;
+    return gatt?.connected === false;
+  }
+
   async write(bytes: Uint8Array) {
-    if (!this.tx) throw new Error("Bluetooth adapter not connected");
+    if (!this.tx || this.dropped()) throw new BluetoothLost();
     // BLE packets are small: send in 20-byte pieces, which every adapter accepts.
-    for (let i = 0; i < bytes.length; i += 20) {
-      const part = bytes.slice(i, i + 20);
-      if (this.tx.properties.writeWithoutResponse) await this.tx.writeValueWithoutResponse(part);
-      else await this.tx.writeValueWithResponse(part);
+    try {
+      for (let i = 0; i < bytes.length; i += 20) {
+        const part = bytes.slice(i, i + 20);
+        if (this.tx.properties.writeWithoutResponse) await this.tx.writeValueWithoutResponse(part);
+        else await this.tx.writeValueWithResponse(part);
+      }
+    } catch (e) {
+      // The browser's own words ("GATT Server is disconnected...") mean nothing to a person.
+      if (this.dropped()) throw new BluetoothLost();
+      throw e;
     }
   }
 

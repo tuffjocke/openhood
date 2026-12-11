@@ -269,7 +269,7 @@ export function Watch() {
                   {statusLight}
                 </>
               }
-              faultCount={view.faults?.length ?? 0}
+              lampOn={view.readiness?.milOn === true}
               points={(key) => {
                 const h = history.current[key] ?? [];
                 return units === "metric" ? h : h.map((p) => ({ t: p.t, v: show({ [key]: p.v })[key] }));
@@ -611,7 +611,7 @@ function Cluster({
   latest,
   unavailable,
   corner,
-  faultCount,
+  lampOn,
   points,
   now,
   allReadings,
@@ -622,7 +622,8 @@ function Cluster({
   unavailable: Set<string>;
   /** The top-right corner: how the car is connected, and the status. */
   corner: React.ReactNode;
-  faultCount: number;
+  /** The car says its engine light is on (OBD-II mode 01 PID 01). */
+  lampOn: boolean;
   points: (key: string) => Point[];
   now: number;
   allReadings: boolean;
@@ -634,8 +635,9 @@ function Cluster({
     <section className="binnacle" aria-label={t("Live data")}>
       <div className="binnacle-corners">
         <span className="binnacle-start" />
-        {faultCount > 0 ? (
-          <span className="binnacle-lamp" role="img" aria-label={`${faultCount} ${t(faultCount === 1 ? "fault" : "faults")}`}>
+        {/* Only when the car says its engine light is on: stored codes alone don't light it. */}
+        {lampOn ? (
+          <span className="binnacle-lamp" role="img" aria-label={t("Engine light on")}>
             <EngineLight lit />
           </span>
         ) : (

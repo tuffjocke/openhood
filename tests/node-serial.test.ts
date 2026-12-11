@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { SerialPortMock } from "serialport";
 import { NodeSerialTransport, type Port } from "../cli/node-serial";
+import { adapterPorts, pickAdapterPort } from "../cli/ports";
 
 const PATH = "/dev/tty.kkl";
 const MockBinding = SerialPortMock.binding;
@@ -63,5 +64,27 @@ describe("Node serial fast init", () => {
     assert.equal(link.isOpen, true);
     assert.deepEqual(written(link), [], "BREAK sends no bytes");
     await t.close();
+  });
+});
+
+describe("--port auto", () => {
+  it("picks the one adapter and leaves out the computer's own ports", () => {
+    const mac = [
+      { path: "/dev/tty.debug-console" },
+      { path: "/dev/tty.Bluetooth-Incoming-Port" },
+      { path: "/dev/tty.usbserial-A50285BI", manufacturer: "FTDI", vendorId: "0403", productId: "6001" },
+      { path: "/dev/cu.usbserial-A50285BI", manufacturer: "FTDI", vendorId: "0403", productId: "6001" },
+    ];
+    assert.deepEqual(pickAdapterPort(mac), { path: "/dev/tty.usbserial-A50285BI" });
+    assert.deepEqual(pickAdapterPort([{ path: "/dev/ttyS0" }, { path: "/dev/rfcomm0" }]), { path: "/dev/rfcomm0" });
+    assert.deepEqual(pickAdapterPort([{ path: "/dev/tty.OBDII" }]), { path: "/dev/tty.OBDII" });
+  });
+
+  it("never guesses between several, and says what to do with none", () => {
+    const two = pickAdapterPort([{ path: "COM3", vendorId: "0403" }, { path: "COM4", vendorId: "1a86" }]);
+    assert.ok("problem" in two && two.problem.includes("COM3, COM4"));
+    const none = pickAdapterPort([{ path: "COM1" }]);
+    assert.ok("problem" in none && none.problem.includes("No adapter found") && none.problem.includes("COM1"));
+    assert.equal(adapterPorts([{ path: "COM1" }]).length, 0);
   });
 });

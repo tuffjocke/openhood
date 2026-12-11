@@ -183,7 +183,18 @@ export const SV: Record<string, string> = {
   "The car didn't answer. Check that the ignition is on and the plug is pushed all the way into the socket.":
     "Bilen svarade inte. Kolla att tändningen är på och att kontakten sitter i ända in.",
   "Lost the ECU.": "Tappade kontakten med bilen.",
-  "The car stopped answering after reading fine. Press Reconnect.": "Bilen slutade svara efter att ha läst bra. Tryck på Anslut igen.",
+  "The car stopped answering after reading fine.": "Bilen slutade svara efter att ha läst bra.",
+  "The Bluetooth adapter disconnected. Check that it is still in the socket, then connect again.":
+    "Bluetooth-adaptern kopplades från. Kolla att den sitter kvar i uttaget och anslut igen.",
+  "Reading stopped": "Avläsningen stoppades",
+  "Add with AI": "Lägg till med AI",
+  "Add with {app}": "Lägg till med {app}",
+  "Ask your AI why": "Fråga din AI varför",
+  "Ask {app} why": "Fråga {app} varför",
+  "Connect again": "Anslut igen",
+  "Keeps stopping? An AI can look at what the car sent and tell you why.":
+    "Stoppar det igen? En AI kan titta på vad bilen skickade och säga varför.",
+  "Engine light on": "Motorlampan tänd",
   "The cable sent nothing back, not even what Openhood sent. Check that it's pushed all the way into the car's socket and the ignition is on.":
     "Kabeln skickade inget tillbaka, inte ens det Openhood skickade. Kolla att den sitter i ända in i bilens uttag och att tändningen är på.",
   "The cable stopped taking data. Is it still plugged in?": "Kabeln slutade ta emot data. Sitter den fortfarande i?",
@@ -336,7 +347,10 @@ export const SV: Record<string, string> = {
   "This profile can’t read faults yet.": "Den här profilen kan inte läsa fel än.",
   "Reading…": "Läser…",
   "Connect to read stored faults.": "Anslut för att läsa sparade fel.",
-  "No stored faults.": "Inga sparade fel.",
+  "1 fault": "1 fel",
+  "{n} faults": "{n} fel",
+  "No faults": "Inga fel",
+  "{n} pending": "{n} väntande",
   "The car has noticed these but hasn't turned the engine light on. They may go away, or become real faults if they happen again.":
     "Bilen har märkt de här men inte tänt motorlampan. De kan försvinna, eller bli riktiga fel om de händer igen.",
   "Pending, not confirmed yet": "Väntande, inte bekräftade än",

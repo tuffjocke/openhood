@@ -57,6 +57,7 @@ profiles/                 one folder per vehicle/ECU, all vehicle knowledge live
   shared/obd-codes.ts     official titles + our plain-language explanations of generic P0 codes
   _template/              copy this to start a new profile (not registered)
 cli/                      openhood.ts (CLI), mcp.ts (MCP server on stdio, hand-written JSON-RPC),
+                          ports.ts (`--port auto`: the one serial port that looks like an adapter, never a guess),
                           runtime.ts (connection shared by both), node-serial.ts (serial port from Node),
                           command.ts (`npx -y openhood@latest` or `npm run openhood --` in messages)
                           watch-server.ts (the MCP server's live view on 127.0.0.1: the site, an event stream, and
@@ -89,11 +90,11 @@ scripts/build-npm.mjs     bundles the CLI with esbuild into the npm package `ope
 core/safety.ts            which raw requests tools may send: read services only
 components/Dashboard.tsx  the whole UI, driven by the selected profile. While running it is dense like the MCP live view
                           (`.shell.dense`, shared CSS): a slim header row (none in the demo), then the binnacle on the
-                          left (the engine lamp centred in its top edge when there are faults; in the demo a text "‹ Back"
+                          left (the engine lamp centred in its top edge only when the car says it is on, OBD-II mode 01 PID 01; in the demo a text "‹ Back"
                           and "Log a drive" sit in its top corners, for a real car "Log a drive" is in the
                           header and asks where to save the file; three dials from the profile's `dials`, every
                           other reading as a chart, its name coloured by group, no colour key) and beside it (`.live-side`,
-                          stacked under 900px) the faults panel, one ask after a real read ("Did this match your
+                          stacked under 900px) the faults panel (a "1 fault · 1 pending" heading, a code both stored and pending shown once; when reading stops, a card above it says why with one "Connect again" button and the AI second), one ask after a real read ("Did this match your
                           car?" Yes = car report, No = test report), "Help add this car" only for unlisted cars, and
                           fault history export/import (and imported test runs), traffic and profile details behind "More". A real car moving faster than walking
                           pace gets one line, "Moving. Let a passenger watch the screen."; the readings stay
@@ -113,7 +114,8 @@ components/FirstRun       landing until the first connection, like a product pag
                           demo car's live dials with callouts. Then "Last 30 seconds" (one chart per group),
                           "Faults" (the demo's fault, opened) and "Any car". Black parts swap the colour tokens,
                           so components need no dark styles of their own. The start page only asks for the car,
-                          then "Continue" goes to /read (app/read, same Dashboard with page="read"): the car line
+                          then "Continue" goes to /read (beside it "Add with AI" on a computer, for cars
+                          `needsTest` says aren't proven: the agent runs `watch` for the test, then a car report) (app/read, same Dashboard with page="read"): the car line
                           with "Change car", then one step at a time in one card, each with a drawing
                           (components/landing/Art): "You need a KKL cable" (or ELM327: "I have a USB one" /
                           "I have a Bluetooth one") with Buy on Amazon, remembered; then "Plug it in. Turn the key
@@ -126,7 +128,9 @@ components/FirstRun       landing until the first connection, like a product pag
                           explain. The start page warns before the car is picked when the browser can't read a car.
                           /read
                           without a saved car goes back to the start page
-components/landing/       AgentButton (opens the AI desktop app with the ready-made request), Art, EngineLight
+components/landing/       AgentButton (opens the AI desktop app with the ready-made request from core/add-car.ts
+                          readCarPrompt: the car's profile and `--port auto` filled in, no MCP server to add; a
+                          Bluetooth LE adapter, which no agent can reach, gets the explain-only message), Art, EngineLight
 components/InfoPage       shell for the plain help pages: app/adapters (short docs/hardware.md), app/disclaimer (README's)
 components/Dial           round dial for the live screen: fine scale round the edge, short needle on the ring, value
                           in the middle, optional battery bar in the big dial's bottom gap
@@ -247,7 +251,8 @@ Follow docs/adding-a-vehicle.md. In short:
   no all-caps. Must work on a phone and in dark mode (follows the system setting).
 - One step at a time: each screen asks one thing and has one main button. Don't show what isn't
   needed for that step. Ask for contributions only at the moment they apply (after a read, after a
-  failure, after reading an unlisted car), never up front.
+  failure, after reading an unlisted car), never up front. The one exception: "Add with AI", a quiet
+  button beside Continue once a car Openhood isn't proven on is picked.
 - Hierarchy: one type scale (h1, section h2, verdict 22, body 16, small 14) and one primary action per
   screen. New things on the start page go into the existing order (car, adapter, plug in, then the demo)
   or behind a link, not in a new box of their own.

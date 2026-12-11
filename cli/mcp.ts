@@ -49,7 +49,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "list_ports",
-    description: "Serial ports on this computer: USB adapters and KKL cables, and paired Bluetooth adapters.",
+    description: "Serial ports on this computer: USB adapters and KKL cables, and paired Bluetooth adapters. adapter: true marks the ones that look like one.",
     inputSchema: { type: "object", properties: {} },
     run: (rt) => rt.ports(),
   },
@@ -61,7 +61,7 @@ export const TOOLS: Tool[] = [
       type: "object",
       properties: {
         profile: str('Profile id from list_profiles, e.g. "generic-obd2".'),
-        port: str("Serial port path from list_ports, e.g. /dev/ttyUSB0 or COM3. Leave out for the simulator."),
+        port: str('Serial port path from list_ports, e.g. /dev/ttyUSB0 or COM3, or "auto" to find the one adapter plugged in. Leave out for the simulator.'),
         adapter: { type: "string", enum: ["auto", "kkl", "elm327"], description: 'Default "auto": detect it.' },
         simulateElmCan: {
           type: "boolean",

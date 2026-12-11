@@ -18,13 +18,17 @@ The examples below use `npx -y openhood@latest`; in a clone, write `npm run open
 
 ## No terminal: let an agent do it
 
-On the website, pick your car and press **Or let an AI agent read it** to copy the message. Then:
+On the website, the AI button (**Add with AI** next to Continue for a car Openhood isn't proven on, or
+**Ask Claude to fix it** when a read goes wrong) opens the Claude, Codex or Cursor desktop app with the
+message typed in. Pick the app once; it is remembered. Then press Enter. The message has the commands
+ready for the car: the profile, and `--port auto`, so the agent finds the adapter itself. The agent
+checks Node.js is there (asking before installing it), reads the car and explains the faults. For a
+car Openhood isn't proven on it first starts `watch`, and the page in the browser walks the person
+through Openhood's test. No MCP server needs adding.
 
-1. Open the **Claude** or **Codex desktop app** on the computer you'll plug into the car, and start a
-   new coding task. The web versions run in the cloud and can't reach your adapter.
-2. Plug the adapter into the car and the computer, ignition on.
-3. Paste the message. The agent checks Node.js is there (asking you before installing it), finds the
-   adapter, reads the faults and explains them. It uses the commands below through `npx`.
+The web versions of these apps run in the cloud and can't reach the adapter. Neither can any agent
+reach a Bluetooth Low Energy adapter (only the website can): then the message only asks why, with
+the website's traffic.
 
 ## Commands
 
@@ -68,6 +72,8 @@ picks the same car ("Read by 3 people (2002 to 2004), with an ELM327 adapter").
 - Nothing personal goes in: no VIN, no fault codes. Makes and models must be in `profiles/names.ts`
   with the official spelling; `record` says so if a model is missing. Tests check every entry.
 
+- `--port auto` finds the adapter: the one USB serial port, or paired Bluetooth adapter, plugged in. With
+  none or several it lists the ports and stops; then give the path. `ports` marks the likely ones.
 - Leave out `--port` to use the simulator, which is handy to try things first. Add `--elm can` or
   `--elm kline` to go through a simulated ELM327 adapter.
 - The adapter is detected (ELM327 or KKL cable). Skip that with `--adapter elm327` or `--adapter kkl`.
