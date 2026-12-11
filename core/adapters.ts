@@ -4,7 +4,8 @@ import type { AdapterKind } from "./profile";
  * Adapters we point people to by name, so nobody has to choose among hundreds of look-alike
  * listings. Chosen from independent reviews (see docs/hardware.md for sources), not from our own
  * testing: a pick only counts as tested once profiles/car-reports.json has a working read with it.
- * No affiliate links, ever.
+ * Only USB cables: nothing to pair, and Web Serial reaches them in more browsers than Bluetooth does.
+ * Bluetooth adapters people already own still work; we just don't recommend them. No affiliate links, ever.
  */
 export interface AdapterPick {
   kind: AdapterKind;
@@ -14,7 +15,7 @@ export interface AdapterPick {
   alsoSoldAs?: string[];
   /** What to type into a shop search. Defaults to the name. */
   search?: string;
-  connects: "USB" | "Bluetooth";
+  connects: "USB";
   /** A few words: why this one. */
   why: string;
   /**
@@ -26,20 +27,6 @@ export interface AdapterPick {
 
 export const ADAPTER_PICKS: AdapterPick[] = [
   {
-    kind: "elm327",
-    name: "Vgate iCar Pro 2S",
-    connects: "Bluetooth",
-    why: "Cheap and well reviewed.",
-    products: {
-      "amazon.com": "https://www.amazon.com/Vgate-iCar-Pro-Android-Windows/dp/B0CYZRMCK9",
-      "amazon.de": "https://www.amazon.de/Vgate-iCar-Pro-2S-Diagnostic/dp/B0D4Y77CYX",
-      "amazon.se": "https://www.amazon.se/dp/B0D4Y77CYX",
-    },
-  },
-  { kind: "elm327", name: "Veepeak OBDCheck BLE", connects: "Bluetooth", why: "Cheap, also well reviewed." },
-  { kind: "elm327", name: "OBDLink EX", connects: "USB", why: "A cable, nothing to pair. Costs more." },
-  { kind: "elm327", name: "OBDLink MX+", connects: "Bluetooth", why: "The best, and the priciest. Pair it with your computer first." },
-  {
     kind: "kkl",
     name: "KKL 409.1 cable with FTDI chip",
     alsoSoldAs: ["VAG-COM KKL 409.1 USB"],
@@ -47,6 +34,7 @@ export const ADAPTER_PICKS: AdapterPick[] = [
     connects: "USB",
     why: "No brand to look for: check that the listing says FT232RL.",
   },
+  { kind: "elm327", name: "OBDLink EX", connects: "USB", why: "For CAN cars, which a KKL cable can't read. A genuine chip, not a clone." },
 ];
 
 /** Whether a car report's adapterModel names this pick (its name or another name it is sold as). */

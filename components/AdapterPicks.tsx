@@ -49,14 +49,14 @@ export function PickList({ kind }: { kind: AdapterPick["kind"] }) {
   );
 }
 
-/** Both kinds, for the adapters page. */
+/** Both kinds, for the adapters page: the KKL cable first, as it reads the most profiles. */
 export function AdapterPicks() {
   return (
     <>
-      <h2 id="picks">For most cars: an ELM327 adapter</h2>
-      <PickList kind="elm327" />
-      <h2>For cars with their own profile: a KKL cable</h2>
+      <h2 id="picks">For K-line cars, mostly up to 2008: a KKL cable</h2>
       <PickList kind="kkl" />
+      <h2>For CAN cars: an ELM327 cable</h2>
+      <PickList kind="elm327" />
     </>
   );
 }

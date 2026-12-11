@@ -47,28 +47,36 @@ describe("car reports", () => {
     const kkl = ADAPTER_PICKS.find((p) => p.kind === "kkl")!;
     assert.ok(isPick(kkl, "vag-com kkl 409.1 usb"));
     assert.ok(isPick(kkl, kkl.name));
-    assert.ok(!isPick(kkl, "Vgate iCar Pro 2S"));
+    assert.ok(!isPick(kkl, "OBDLink EX"));
     assert.ok(!isPick(kkl, undefined));
     // The Defender's read (issue #1) was with this cable, so the adapters page must say it's tested.
     assert.ok(CAR_REPORTS.some((r) => r.result === "worked" && isPick(kkl, r.adapterModel)));
   });
 
   it("searches the shop for the person's country, by product name", async () => {
-    const { ADAPTER_PICKS, amazonSearch, amazonSite } = await import("@/core/adapters");
+    const { ADAPTER_PICKS, amazonSearch, amazonSite, amazonLink } = await import("@/core/adapters");
     assert.equal(amazonSite("sv-SE"), "amazon.se");
     assert.equal(amazonSite("en"), "amazon.com");
-    const url = new URL(amazonSearch(ADAPTER_PICKS[0], "de-DE"));
+    const pick = ADAPTER_PICKS.find((p) => p.kind === "elm327")!;
+    const url = new URL(amazonSearch(pick, "de-DE"));
     assert.equal(url.host, "www.amazon.de");
-    assert.equal(url.searchParams.get("k"), ADAPTER_PICKS[0].name);
+    assert.equal(url.searchParams.get("k"), pick.name);
     assert.equal(url.searchParams.has("tag"), false, "no affiliate tag");
-    const { amazonLink } = await import("@/core/adapters");
     for (const p of ADAPTER_PICKS)
       for (const u of Object.values(p.products ?? {})) {
         assert.match(u, /^https:\/\/www\.amazon\.[a-z.]+\/([^?]*\/)?dp\/[A-Z0-9]{10}$/, `${p.name}: a plain product link`);
       }
-    assert.equal(amazonLink(ADAPTER_PICKS[0], "en-US").product, true);
-    assert.match(amazonLink(ADAPTER_PICKS[0], "sv-SE").url, /^https:\/\/www\.amazon\.se\/dp\//, "Sweden gets the Swedish listing");
-    assert.equal(amazonLink(ADAPTER_PICKS[0], "fr-FR").product, false, "no listing known: a search on their own site");
-    assert.equal(amazonLink(ADAPTER_PICKS[0], "en-AU").product, false, "elsewhere: a search");
+    const listed = { ...pick, products: { "amazon.se": "https://www.amazon.se/dp/B000000000" } };
+    assert.equal(amazonLink(listed, "sv-SE").url, "https://www.amazon.se/dp/B000000000", "Sweden gets the Swedish listing");
+    assert.equal(amazonLink(listed, "sv-SE").product, true);
+    assert.equal(amazonLink(listed, "fr-FR").product, false, "no listing known: a search on their own site");
+    assert.match(amazonLink(listed, "fr-FR").url, /^https:\/\/www\.amazon\.fr\/s\?/);
+  });
+
+  it("recommends USB cables only, and one for each kind", async () => {
+    const { ADAPTER_PICKS } = await import("@/core/adapters");
+    for (const p of ADAPTER_PICKS) assert.equal(p.connects, "USB", p.name);
+    assert.ok(ADAPTER_PICKS.some((p) => p.kind === "kkl"));
+    assert.ok(ADAPTER_PICKS.some((p) => p.kind === "elm327"));
   });
 });
