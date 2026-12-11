@@ -8,12 +8,13 @@ adapter, and the car's profile decides which one works:
 | What it is | A small adapter with its own chip that speaks every standard OBD protocol | A plain USB cable that passes the K-line straight through |
 | Cars | Any car with standard OBD-II: petrol from about 2001 and diesel from about 2004 in Europe, 1996 in the US, CAN cars included | K-line cars only, mostly up to about 2008 |
 | Reads | Standard fault codes and live data, plus the Volvo 850, S70, V70 and C70 ABS, airbag and instruments, every module on 2004 and newer Volvos, and the Saab Trionic 7 and 8 engines | Standard codes **and** manufacturer-specific profiles (like the Land Rover Td5 and SLABS, older VW and Audi engines, Saab Trionic 7 and BMW DS2 modules) |
-| Connects by | USB, or Bluetooth | USB |
+| Connects by | USB (what we recommend), or Bluetooth | USB |
 | Price | About €20 to €40 | About €20 |
 
-So: **most people want an ELM327-type adapter.** People with a car that has its own profile, or
-who want to add one for an older car, want a KKL cable. Owning both is fine: Openhood works out
-which one you plugged in.
+We only recommend **USB cables**: nothing to pair, and browsers reach them in more places than
+Bluetooth. A KKL cable for K-line cars (every profile of its own except the 2004+ Volvos and the
+Saab Trionic 8), a USB ELM327 cable for CAN cars. Owning both is fine: Openhood works out which one
+you plugged in. A Bluetooth adapter you already own works too.
 
 ## ELM327-type adapters
 
@@ -26,19 +27,18 @@ firmware, with very mixed quality. Common advice from the OBD community:
   Many "v2.1" clones leave out commands and drop answers.
 - If an adapter connects but readings stop or come back garbled, the adapter is the first suspect.
 
-**The ones we name** (in the app under "What to buy", from `core/adapters.ts`): Vgate iCar Pro 2S and
-Veepeak OBDCheck BLE as budget Bluetooth picks, OBDLink EX for USB, OBDLink MX+ as the best. They come
-from independent reviews ([iamcarhacker.com](https://iamcarhacker.com/best-elm327-obd2-adapters/),
-[OBDLink's own comparison](https://support.obdsol.com/support/solutions/articles/43000713351)), not from
-our testing. The app says "not tested with Openhood yet" for each until a car report names it. The
+**The one we name** (in the app under "What to buy", from `core/adapters.ts`): the OBDLink EX, a USB
+cable with a genuine STN chip. We name no Bluetooth adapters. It comes from independent reviews
+([iamcarhacker.com](https://iamcarhacker.com/best-elm327-obd2-adapters/), [OBDLink's own comparison](https://support.obdsol.com/support/solutions/articles/43000713351)), not from
+our testing. The app says "not tested with Openhood yet" until a car report names it. The
 links are shop searches by product name, never affiliate links.
 
 How to connect it:
 
-- **USB adapter:** plug it in, press **Read my car**, choose it in the list.
-- **Bluetooth Low Energy adapter** (often sold as "BLE" or "Bluetooth 4.0"): press **Bluetooth adapter**
+- **USB cable:** plug it in, press **Read my car**, choose it in the list.
+- **Bluetooth Low Energy adapter you already have** (often sold as "BLE" or "Bluetooth 4.0"): press **Bluetooth adapter**
   and choose it in the list. Works in Chrome on Android and on computers.
-- **Classic Bluetooth adapter** (needs pairing, often with PIN 1234 or 0000): pair it with your computer
+- **Classic Bluetooth adapter you already have** (needs pairing, often with PIN 1234 or 0000): pair it with your computer
   in the system settings first. It then shows up in the list when you press **Read my car**.
 - **Wi-Fi adapters don't work.** Browsers can't open the kind of connection they need.
 - **iPhone and iPad:** no browser there can talk to adapters yet, by Apple's choice.

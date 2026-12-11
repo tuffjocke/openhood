@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function Adapters() {
   return (
     <InfoPage title="Which adapter do I need?">
-      <p className="prose-lede">Pick your car on the start page and Openhood says which kind. These are the ones to buy.</p>
+      <p className="prose-lede">Pick your car on the start page and Openhood says which kind. These are the ones to buy. Both are USB cables: nothing to pair.</p>
 
       <AdapterPicks />
 
@@ -21,7 +21,11 @@ export default function Adapters() {
           <strong>No affiliate links.</strong> We earn nothing from these. The picks come from independent reviews.
         </li>
         <li>
-          <strong>Buying something else?</strong> Avoid Wi-Fi adapters, and the cheapest no-name &ldquo;v2.1&rdquo; copies.
+          <strong>Buying something else?</strong> Get a USB cable. Avoid Wi-Fi adapters, and the cheapest no-name
+          &ldquo;v2.1&rdquo; copies.
+        </li>
+        <li>
+          <strong>Already have a Bluetooth adapter?</strong> It works too. A cable is just simpler.
         </li>
         <li>
           <strong>USB-C laptop or phone?</strong> Most adapters have the older, larger USB plug. Add a small USB-C adapter;
