@@ -75,29 +75,9 @@ export function groupFaults(faults: Fault[], explanations?: Record<string, Fault
   return groups.sort((a, b) => rank(b) - rank(a));
 }
 
-/** One line that sums up the faults, and how serious the worst one is. Used as the panel's heading. */
-export function faultSummary(
-  faults: Fault[] | null,
-  pending: Fault[] | null,
-  readiness: Readiness | null,
-  explanations?: Record<string, FaultInfo>,
-): { text: string; level: "now" | "soon" | "ok" | "none" } {
-  if (faults === null) return { text: "Faults", level: "none" };
-  const groups = groupFaults(faults, explanations);
-  const count = (u: Urgency) => groups.filter((g) => g.info?.urgency === u).length;
-  const now = count("now");
-  const soon = count("soon");
-  const level = now || readiness?.milOn ? "now" : soon ? "soon" : groups.length ? "ok" : "none";
-  const parts: string[] = [];
-  if (!groups.length) parts.push("No faults");
-  else {
-    parts.push(`${groups.length} ${groups.length === 1 ? "fault" : "faults"}`);
-    if (now) parts.push(`${now} to fix now`);
-    else if (soon) parts.push(`${soon} to fix soon`);
-    else parts.push("fine to drive");
-  }
-  if (pending?.length) parts.push(`${pending.length} pending`);
-  return { text: `${parts.join(", ")}.`, level };
+/** Pending codes that aren't stored as well: a code can be both, and is shown once, as stored. */
+export function onlyPending(faults: Fault[] | null, pending: Fault[] | null): Fault[] {
+  return (pending ?? []).filter((p) => !faults?.some((f) => f.id === p.id));
 }
 
 function FaultRow({
@@ -345,6 +325,8 @@ export function FaultPanel({
   const t = useT();
   const f = profile.faults;
   const done = readiness?.monitors.filter((m) => m.complete).length ?? 0;
+  const groups = groupFaults(faults ?? [], f?.explanations);
+  const waiting = onlyPending(faults, pending);
 
   return (
     <div className="panel" id="faults">
@@ -378,6 +360,57 @@ export function FaultPanel({
         </div>
       )}
 
+      {/* What was found, in two words. Each card then says how urgent it is. */}
+      {f && faults !== null && (
+        <h2 className="fault-heading">
+          {faults.length ? t(groups.length === 1 ? "1 fault" : "{n} faults", { n: groups.length }) : t("No faults")}
+          {waiting.length > 0 && <span> · {t("{n} pending", { n: waiting.length })}</span>}
+        </h2>
+      )}
+
+      {!f ? (
+        <p className="muted">{t("This profile can’t read faults yet.")}</p>
+      ) : faults === null ? (
+        <p className="muted">{t(live ? "Reading…" : "Connect to read stored faults.")}</p>
+      ) : faults.length === 0 ? null : (
+        <ol className="faults">
+          {groups.map((g) => (
+            <FaultRow
+              key={g.key}
+              group={g.faults}
+              info={g.info}
+              vehicle={vehicle}
+              profile={profile}
+              values={values}
+              live={live}
+              onFreezeFrame={f.freezeFrame ? onFreezeFrame : undefined}
+            />
+          ))}
+        </ol>
+      )}
+
+      {waiting.length > 0 && (
+        <>
+          <p className="fault-label pending-label" title={t("The car has noticed these but hasn't turned the engine light on. They may go away, or become real faults if they happen again.")}>
+            {t("Pending, not confirmed yet")}
+          </p>
+          <ol className="faults">
+            {groupFaults(waiting, f?.explanations).map((g) => (
+              <FaultRow
+                key={g.key}
+                group={g.faults}
+                info={g.info}
+                vehicle={vehicle}
+                profile={profile}
+                values={values}
+                live={live}
+                pending
+              />
+            ))}
+          </ol>
+        </>
+      )}
+
       {readiness && (
         <details className="readiness">
           <summary>
@@ -402,51 +435,6 @@ export function FaultPanel({
             {t("Self-tests run by themselves during normal driving. All done means the car is ready for an emissions test.")}
           </p>
         </details>
-      )}
-
-      {!f ? (
-        <p className="muted">{t("This profile can’t read faults yet.")}</p>
-      ) : faults === null ? (
-        <p className="muted">{t(live ? "Reading…" : "Connect to read stored faults.")}</p>
-      ) : faults.length === 0 ? (
-        <p className="muted">{t("No stored faults.")}</p>
-      ) : (
-        <ol className="faults">
-          {groupFaults(faults, f.explanations).map((g) => (
-            <FaultRow
-              key={g.key}
-              group={g.faults}
-              info={g.info}
-              vehicle={vehicle}
-              profile={profile}
-              values={values}
-              live={live}
-              onFreezeFrame={f.freezeFrame ? onFreezeFrame : undefined}
-            />
-          ))}
-        </ol>
-      )}
-
-      {pending && pending.length > 0 && (
-        <>
-          <p className="fault-label pending-label" title={t("The car has noticed these but hasn't turned the engine light on. They may go away, or become real faults if they happen again.")}>
-            {t("Pending, not confirmed yet")}
-          </p>
-          <ol className="faults">
-            {groupFaults(pending, f?.explanations).map((g) => (
-              <FaultRow
-                key={g.key}
-                group={g.faults}
-                info={g.info}
-                vehicle={vehicle}
-                profile={profile}
-                values={values}
-                live={live}
-                pending
-              />
-            ))}
-          </ol>
-        </>
       )}
 
       {f && history.length > 0 && (

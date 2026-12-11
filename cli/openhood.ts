@@ -24,7 +24,8 @@
  *   history [--export <file>] [--delete] [--json]
  *                                    the test runs saved on this computer (~/.openhood/test-history.json)
  *
- * [car] is --port <path> for real hardware (adapter detected, or --adapter kkl|elm327),
+ * [car] is --port <path> for real hardware (adapter detected, or --adapter kkl|elm327), --port auto to
+ * find the one adapter plugged in,
  * or nothing for the simulator (--elm can|kline to simulate an ELM327).
  */
 import { CMD, FROM_NPM } from "./command";
@@ -52,7 +53,7 @@ function parse(argv: string[]) {
 
 const USAGE = `Usage: ${CMD} <profiles | ports | explain <code> | faults | live | request <hex> | record | watch | mcp | history> [options]
   --profile <id>   e.g. generic-obd2 (see "profiles")
-  --port <path>    real hardware, e.g. /dev/ttyUSB0 or COM3; leave out for the simulator
+  --port <path>    real hardware, e.g. /dev/ttyUSB0 or COM3, or auto to find the adapter; leave out for the simulator
   --adapter kkl|elm327   skip detection
   --elm can|kline  simulator: go through a simulated ELM327
   --seconds <n>    live: keep reading for n seconds

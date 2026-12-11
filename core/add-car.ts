@@ -69,6 +69,8 @@ export interface ReadProblem {
   adapter?: string;
   /** The last traffic with the car, with anything that identifies it hidden (core/report.ts). */
   traffic?: string[];
+  /** Read through a Bluetooth Low Energy adapter: only the browser can reach it, so an AI can only explain. */
+  bluetoothLe?: boolean;
 }
 
 /**
@@ -82,59 +84,96 @@ function demoLine(demoFailed?: string): string {
 }
 
 /**
- * For an AI app on a phone, picked from the share sheet: it can't reach the adapter or run
- * anything, so it gets what happened and the traffic, and explains it.
+ * For an AI that can't reach the adapter (an app on a phone, picked from the share sheet, or any AI
+ * when the adapter is Bluetooth Low Energy, which only the browser can use): it gets what happened
+ * and the traffic, and explains it.
  */
 export function explainProblemPrompt(car: string, problem: ReadProblem, demoFailed?: string): string {
   const traffic = problem.traffic?.length ? `\n\nLast traffic with the car (-> sent, <- answered):\n${problem.traffic.join("\n")}` : "";
   return `I tried to read my car's fault codes with Openhood (${REPO}), a free fault code reader in the browser, and it went wrong.
 
 Car: ${car || "(not given)"}
-Openhood profile: ${problem.profile}${problem.adapter ? `\nConnected through: ${problem.adapter}` : ""}
+Openhood profile: ${problem.profile}${problem.adapter ? `\nConnected through: ${problem.adapter}` : ""}${problem.bluetoothLe ? "\nThe adapter is Bluetooth Low Energy, read from the browser (Openhood's commands can't reach those)." : ""}
 What it said: "${problem.message}"${traffic}
 ${demoLine(demoFailed)}
 I am not a mechanic or a programmer. In plain words: what most likely went wrong, and what should I try first (the adapter, the plug, the ignition, a setting)? If it looks like a problem in Openhood itself, help me write a short GitHub issue about it, or a comment on an open issue at ${REPO}/issues if one is about the same problem.`;
 }
 
+/** What the website knows when it hands the car to an AI: the car, and the profile it would read with. */
+export interface AgentCar {
+  /** "2009 BMW 1 Series", or "" when no car was picked. */
+  name: string;
+  /** Make, model and year, for the record command. */
+  details?: CarDetails;
+  /** The profile id the website reads this car with. */
+  profile?: string;
+}
+
 /**
- * The message behind "Ask Claude": a coding agent on the person's own computer (Claude or Codex
- * desktop app) sets Openhood up and reads the car, so the person never needs a terminal. Uses the
- * CLI, which works without registering the MCP server.
+ * The message behind "Ask Claude": a coding agent on the person's own computer (Claude, Codex or
+ * Cursor desktop app) reads the car, so the person never needs a terminal. Ready-made commands with
+ * the car's profile and `--port auto`, so the agent has nothing to look up and the person approves
+ * as few commands as possible. No MCP server to add: one added now only loads in a new session.
  *
+ * `goal`: "read" the faults, or "add" the car (Openhood's test and a car report, for cars it isn't
+ * proven on).
  * `untried`: Openhood isn't proven on this car (profiles/car-reports.ts `needsTest`). The agent is then
- * asked to run Openhood's test with the person first, through the MCP server.
- * `problem`: the website tried and failed. The agent is asked to find out why with the MCP server.
+ * asked to run Openhood's test with the person first, on the live view page.
+ * `problem`: the website tried and failed. The agent is asked to find out why.
  * `demoFailed`: what the demo car said when it failed to start in this browser.
  */
-export function readCarPrompt(car: string, untried = false, problem?: ReadProblem, demoFailed?: string): string {
+export function readCarPrompt(
+  car: AgentCar,
+  { goal = "read", untried = false, problem, demoFailed }: { goal?: "read" | "add"; untried?: boolean; problem?: ReadProblem; demoFailed?: string } = {},
+): string {
+  const npx = "npx -y openhood@latest";
+  const id = problem?.profile ?? car.profile;
+  const profile = id ?? "<id>";
+  const quote = (v: string) => `"${v.replace(/"/g, "")}"`;
   // The end of the website's traffic, cut to fit a link (Claude Code takes up to 5,000 characters).
   const lines = problem?.traffic?.slice(-12).map((l) => (l.length > 90 ? `${l.slice(0, 87)}...` : l)) ?? [];
   const traffic = lines.length ? `\nThe website's last traffic with the car (-> sent, <- answered):\n${lines.join("\n")}\n` : "";
+  const test = untried || goal === "add";
+  const d = car.details;
+  const record = `${npx} record --profile ${profile} --port auto${
+    d ? ` --make ${quote(d.make)} --model ${quote(d.model)} --year ${d.year}` : " --make <make> --model <model> --year <year>"
+  } --adapter-model "<what my adapter is sold as, ask me>"`;
+
+  const intro =
+    goal === "add"
+      ? `Help me add my car to Openhood (${REPO}), a free, open-source fault code reader: read it, run Openhood's test with me, and send in what worked, so others with this car know Openhood works on it.`
+      : `Help me read my car's fault codes with Openhood (${REPO}), a free, open-source fault code reader.`;
+
+  const steps = [
+    `Check Node.js is installed (node --version). If it isn't, help me install the LTS version. Nothing else needs installing: each command below fetches Openhood by itself (about 4 MB).`,
+    ...(id ? [] : [`Pick the profile for my car from: ${npx} profiles (generic-obd2 if my car isn't listed).`]),
+    ...(test
+      ? [
+          `Openhood isn't proven on this car yet, so first run Openhood's test with me: about ten minutes, car parked, and it is how the readings get verified. Start this so it keeps running (in the background if you can, it reads until stopped): ${npx} watch --profile ${profile} --port auto${car.name ? ` --car ${quote(car.name)}` : ""}
+It opens a page in my browser that shows each step of the test and the fault codes, and at the end a button to send the test report. Tell me to follow the page. If something fails, look at its output and help me. When I'm done, stop it and see what the test found with: ${npx} history --json (if you have Openhood's MCP tools, you can use connect, list_checks, run_check and test_report instead).`,
+        ]
+      : []),
+    `Read the fault codes: ${npx} faults --profile ${profile} --port auto
+--port auto finds the adapter. If it can't, it says why: help me with that (${npx} ports lists the ports).`,
+    `Explain each fault in plain words: what's wrong, how urgent it is, and what to check first.`,
+    `${goal === "add" ? "Then" : "Then offer to"} add my car to Openhood's shared list, so others with this car know what works: ${record}
+It keeps only the car, the adapter and whether it worked (no VIN, no fault codes) and prints a link to a ready-made GitHub issue: help me send it if I want to (it needs a GitHub account).`,
+  ];
+
   const failed = problem
     ? `
-I already tried reading it on the Openhood website and it went wrong. The site read it with the profile ${problem.profile}${problem.adapter ? ` through: ${problem.adapter}` : ""}. It said: "${problem.message}"
-${traffic}Find out why. Openhood has an MCP server (command: npx -y openhood@latest mcp) with tools to connect, read faults and live data, and see the raw traffic: add it if you can (an MCP server added now only loads in a new session), otherwise use the commands with --traffic. Start with that profile. Work out whether it's the adapter, the plug, the ignition or the profile, tell me in plain words what to do, and offer to send what you found in as a GitHub issue. If the adapter's port is busy, ask me to close the Openhood page in the browser.
+I already tried on the Openhood website and it went wrong. It read with the profile ${problem.profile}${problem.adapter ? ` through: ${problem.adapter}` : ""}. It said: "${problem.message}"
+${traffic}Find out why first: run the faults command with --traffic to see the raw conversation. Work out whether it's the adapter, the plug, the ignition or the profile, tell me in plain words what to do, and offer to send what you found as a GitHub issue. If the adapter's port is busy, ask me to close the Openhood page in the browser.
 `
     : "";
-  const first = untried && !problem
-    ? `
-Openhood isn't proven on this car yet: nobody has run its test on one, or some of its readings aren't verified. So before the fault codes, run Openhood's test with me. It takes about ten minutes with the car parked, tells much more than the codes, and is how those readings get verified. It needs Openhood's MCP server (command: npx -y openhood@latest mcp; one added now only loads in a new session): connect with it and follow what connect says (list_checks, then run_check one check at a time, then test_report). Its live view in my browser shows me what to do during each check. If something fails, or the car answers things the profile doesn't show yet, find out why using the profile's README and its sources in the repository, and offer to send what you found in as a GitHub issue.
-`
-    : "";
-  return `Help me read my car's fault codes with Openhood, an open-source car diagnostics tool:
-https://github.com/tuffjocke/openhood
 
-I am not a programmer. Do the technical steps yourself, one at a time, and tell me in plain words what you're doing. Ask me before installing anything.
+  return `${intro}
 
-1. Openhood runs with Node.js. If it's missing, help me install the LTS version. Nothing else needs installing: each command below fetches Openhood by itself (about 4 MB). If npx says the openhood package isn't found, clone the repository instead, run npm install, and use "npm run openhood --" wherever it says "npx -y openhood@latest".
-2. My adapter is plugged into the car and this computer, and the ignition is on. Find it with: npx -y openhood@latest ports
-3. Pick the profile for my car from: npx -y openhood@latest profiles (use generic-obd2 if my car isn't listed). Then read the faults with: npx -y openhood@latest faults --profile <id> --port <port>
-4. Explain each fault in plain words: what's wrong, how urgent it is, and what to check first. If it fails, look at the error, try again with --traffic, and help me fix it (ignition on, plug pushed in, right adapter).
+I am not a programmer. Run the commands yourself, one at a time, and tell me in plain words what you're doing. Ask me before installing anything.
 
-5. Add my car to Openhood's shared knowledge, so others with the same car know what works: npx -y openhood@latest record --profile <id> --port <port> --make <make> --model <model> --year <year> --adapter-model "<what my adapter is sold as, ask me>". It only keeps the car, the adapter, the connection and whether it worked: no VIN, no fault codes. It prints a link to a ready-made GitHub issue: give it to me and help me send it if I want to (it needs a GitHub account).
+My car: ${car.name || "(ask me which car it is)"}${id ? `. Openhood profile: ${id}` : ""}. My adapter is plugged into the car and this computer, and the ignition is on.
+${failed}${demoLine(demoFailed)}
+${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}
 
-${failed}${first}${demoLine(demoFailed)}
-Rules: read only. Never clear codes or send anything that changes the car without asking me first. The commands are described in docs/cli.md in the repository. Before a new GitHub issue, look at the open ones (${REPO}/issues): if one is about the same problem, like the website not reading a car the commands read, add what you found to it as a comment instead.
-
-My car is ${car || "(ask me which car it is)"}.`;
+Rules: read only. Never clear codes or send anything that changes the car without asking me first. If a command fails, look at the error, try again with --traffic, and help me fix it (ignition on, plug pushed in, right adapter). The commands are described in docs/cli.md in the repository. Before a new GitHub issue, look at the open ones (${REPO}/issues): if one is about the same problem, add what you found to it as a comment instead.`;
 }

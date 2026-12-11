@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { explainProblemPrompt, readCarPrompt, type ReadProblem } from "@/core/add-car";
+import { explainProblemPrompt, readCarPrompt, type AgentCar, type ReadProblem } from "@/core/add-car";
 import { useT } from "../useLang";
 
 const CLI_DOCS = "https://github.com/tuffjocke/openhood/blob/main/docs/cli.md";
@@ -50,25 +50,34 @@ const isApp = (v: string | null): v is App => !!v && v in APPS;
  * copied as well, for when no app opens. On a phone, a problem goes to the share sheet, so any AI
  * app there can explain the traffic; with no problem there's nothing a phone AI can do, so the
  * message is copied for a computer.
- * With `problem`, the message asks the agent to find out why the website couldn't read the car.
+ * With `problem`, the message asks the agent to find out why the website couldn't read the car; with a
+ * Bluetooth Low Energy adapter, which only the browser can reach, it only asks why.
+ * `goal` "add": the agent adds the car (Openhood's test and a car report), for cars it isn't proven on.
  */
 export function AgentButton({
   car,
   untried,
   problem,
+  goal = "read",
   primary = true,
   onBefore,
 }: {
-  car: string;
+  car: AgentCar;
   untried?: boolean;
   problem?: ReadProblem;
+  goal?: "read" | "add";
   primary?: boolean;
   /** Runs first: let go of the adapter, so the agent can open it. */
   onBefore?: () => void;
 }) {
   const t = useT();
   const [demoFailed, setDemoFailed] = useState<string>();
-  const text = readCarPrompt(car, untried, problem, demoFailed);
+  const explainOnly = !!problem?.bluetoothLe;
+  const adding = goal === "add";
+  const text =
+    problem && explainOnly
+      ? explainProblemPrompt(car.name, problem, demoFailed)
+      : readCarPrompt(car, { goal, untried, problem, demoFailed });
   const [desktop, setDesktop] = useState(true);
   const [app, setApp] = useState<App | null>(null);
   const [picking, setPicking] = useState(false);
@@ -124,7 +133,7 @@ export function AgentButton({
 
   if (!desktop) {
     // Any AI app on the phone, from the share sheet: it explains what went wrong.
-    const explain = problem && explainProblemPrompt(car, problem, demoFailed);
+    const explain = problem && explainProblemPrompt(car.name, problem, demoFailed);
     async function share() {
       onBefore?.();
       if (explain && navigator.share) {
@@ -174,12 +183,12 @@ export function AgentButton({
           </span>
         ) : (
           <button className={main} onClick={() => setPicking(true)}>
-            {t(problem ? "Ask your AI to fix it" : "Ask your AI to read it")}
+            {t(problem ? (explainOnly ? "Ask your AI why" : "Ask your AI to fix it") : adding ? "Add with AI" : "Ask your AI to read it")}
           </button>
         )
       ) : (
         <a className={`button ${main}`} href={APPS[app].link(text)} onClick={() => open(app)}>
-          {t(problem ? "Ask {app} to fix it" : "Ask {app} to read it", { app: name })}
+          {t(problem ? (explainOnly ? "Ask {app} why" : "Ask {app} to fix it") : adding ? "Add with {app}" : "Ask {app} to read it", { app: name })}
         </a>
       )}
       <p className="actions-hint" aria-live="polite">

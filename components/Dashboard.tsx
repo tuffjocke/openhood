@@ -62,7 +62,7 @@ function explain(e: unknown): string | null {
   if (e instanceof DOMException && e.name === "NotFoundError") return null; // picker cancelled
   if (e instanceof WrongAdapterError || e instanceof AdapterError) return e.message;
   // It answered on this session, so it isn't the ignition or the plug (#46).
-  if (e instanceof StoppedAnswering) return "The car stopped answering after reading fine. Press Reconnect.";
+  if (e instanceof StoppedAnswering) return "The car stopped answering after reading fine.";
   // The ELM327 link words its own timeouts; the K-line one is raw.
   if (e instanceof TimeoutError && !e.message.startsWith("K-line timeout")) return e.message;
   if (e instanceof TimeoutError)
@@ -118,6 +118,8 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   const [problem, setProblem] = useState<string | null>(null);
   /** The car answered, then stopped: Reconnect, through the same adapter, is the next step. */
   const [lost, setLost] = useState(false);
+  /** The adapter last used for a real car (or chosen on the start page): what "Read my car" opens. */
+  const [via, setVia] = useState<"serial" | "bluetooth">("serial");
 
   // Readings are kept in metric, as the profile gives them, and converted only to show and log.
   const [units, setUnits] = useUnits();
@@ -140,6 +142,9 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
       const saved = JSON.parse(localStorage.getItem(VEHICLE_KEY) ?? "null") as Selection | null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration
       if (saved && getProfile(saved.profileId)) setSelection({ ...saved, chosen: true });
+    } catch {}
+    try {
+      if (localStorage.getItem("openhood.adapterLink") === "bluetooth") setVia("bluetooth");
     } catch {}
     setLoaded(true);
     setSerialOk(WebSerialTransport.supported());
@@ -179,6 +184,11 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   }, []);
 
   async function connect(kind: Source) {
+    // A session that stopped still holds the adapter: let go of it before opening one again.
+    const old = session.current;
+    session.current = null;
+    void old?.disconnect().catch(() => {});
+    if (kind !== "simulator") setVia(kind);
     setError(null);
     setFaults(null);
     setReadiness(null);
@@ -213,6 +223,12 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
       await s.reconnect();
       return s;
     });
+  }
+
+  /** After reading stopped: wake the same car on the same link if it went quiet, else open the adapter again. */
+  function connectAgain() {
+    if (lost && session.current) return void reconnect();
+    void connect(source && source !== "simulator" ? source : via);
   }
 
   /** Connect with `open`, then read the faults and keep reading the live data. */
@@ -508,7 +524,16 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
   const label = selectionLabel(selection, profile);
   // Empty for a generic profile: "I have a Generic OBD-II" would read oddly in the AI question.
   const vehicleText = selection.make ? [label.title, label.detail].filter(Boolean).join(" ") : "";
-  const readProblem = problem ? { message: problem, profile: profile.id, adapter, traffic: trafficLines(traffic.current.slice(-40)) } : null;
+  const bleOk = bluetoothOk && (profile.adapters ?? ["kkl"]).includes("elm327");
+  const readProblem = problem
+    ? { message: problem, profile: profile.id, adapter, traffic: trafficLines(traffic.current.slice(-40)), bluetoothLe: source === "bluetooth" }
+    : null;
+  // What the AI gets told about the car: its name, make, model and year for commands, and the profile.
+  const agentCar = {
+    name: vehicleText,
+    ...(selection.make && selection.model && selection.year ? { details: { make: selection.make, model: selection.model, year: selection.year } } : {}),
+    profile: profile.id,
+  };
   const recSeconds = recording ? Math.floor((now - recStart.current) / 1000) : 0;
 
   // The profile picks its dials; the rest of its readings become charts, grouped by colour.
@@ -581,18 +606,30 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
                 {status === "error" && t("Stopped")}
               </span>
             </span>
-            {status === "error" && lost && session.current ? (
-              <button onClick={reconnect}>{t("Reconnect")}</button>
-            ) : status === "idle" || status === "error" ? (
+            {/* Stopped: the card beside the faults says why and has Connect again. */}
+            {status === "error" && readProblem ? null : status === "idle" || status === "error" ? (
               <span className="action-buttons">
-                {bluetoothOk && (profile.adapters ?? ["kkl"]).includes("elm327") && (
-                  <button className="quiet" onClick={() => connect("bluetooth")}>
-                    {t("Bluetooth")}
+                {/* The adapter they used last is the main button, the other one sits beside it. */}
+                {via === "bluetooth" && bleOk ? (
+                  serialOk && (
+                    <button className="quiet" onClick={() => connect("serial")}>
+                      {t("USB")}
+                    </button>
+                  )
+                ) : (
+                  bleOk && (
+                    <button className="quiet" onClick={() => connect("bluetooth")}>
+                      {t("Bluetooth")}
+                    </button>
+                  )
+                )}
+                {via === "bluetooth" && bleOk ? (
+                  <button onClick={() => connect("bluetooth")}>{t("Read my car")}</button>
+                ) : (
+                  <button onClick={() => connect("serial")} disabled={!serialOk} title={serialOk ? "" : t("Not available in this browser")}>
+                    {t("Read my car")}
                   </button>
                 )}
-                <button onClick={() => connect("serial")} disabled={!serialOk} title={serialOk ? "" : t("Not available in this browser")}>
-                  {t("Read my car")}
-                </button>
               </span>
             ) : (
               <button className="stop" onClick={disconnect} disabled={status === "connecting" || leaving}>
@@ -641,7 +678,7 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
 
       {!showFirstRun && (
         // Dense, as in the MCP live view: the binnacle on the left, faults and the rest beside it.
-        <div className="live-body">
+        <div className={`live-body${status === "error" ? " stopped" : ""}`}>
           {/* Profiles for parts like the airbag have faults but no live readings: no binnacle then. */}
           {profile.channels.length > 0 && (
           <section className="binnacle" aria-label={t("Live data")}>
@@ -653,8 +690,9 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
                   </button>
                 )}
               </span>
-              {faults?.length ? (
-                <span className="binnacle-lamp" role="img" aria-label={`${faults.length} ${t(faults.length === 1 ? "fault" : "faults")}`}>
+              {/* Only when the car says its engine light is on: stored codes alone don't light it. */}
+              {readiness?.milOn ? (
+                <span className="binnacle-lamp" role="img" aria-label={t("Engine light on")}>
                   <EngineLight lit />
                 </span>
               ) : (
@@ -689,13 +727,31 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
           )}
 
       <div className="live-side">
-      {/* Something went wrong with a real car: the AI on their computer can see the traffic and find out why. */}
-      {readProblem && !demo && (
+      {/* Reading stopped: say why in plain words, and the one thing to do. The AI comes second. */}
+      {readProblem && !demo && status === "error" && (
+        <section className="ai-help" aria-live="polite">
+          <h2>{t("Reading stopped")}</h2>
+          <p>{t(readProblem.message)}</p>
+          <div className="chooser-actions">
+            <button className="primary big" onClick={connectAgain}>
+              {t("Connect again")}
+            </button>
+          </div>
+          <div className="ai-help-ask">
+            <p>{t("Keeps stopping? An AI can look at what the car sent and tell you why.")}</p>
+            <div className="chooser-actions">
+              <AgentButton car={agentCar} problem={readProblem} primary={false} onBefore={() => void release()} />
+            </div>
+          </div>
+        </section>
+      )}
+      {/* Connected, but something didn't come back: the AI on their computer can see the traffic and find out why. */}
+      {readProblem && !demo && status !== "error" && (
         <section className="ai-help" aria-live="polite">
           <h2>{t("Not reading right?")}</h2>
           <p>{t(readProblem.message)} {t("An AI can find out why and tell you what to do.")}</p>
           <div className="chooser-actions">
-            <AgentButton car={vehicleText} problem={readProblem} onBefore={() => void release()} />
+            <AgentButton car={agentCar} problem={readProblem} onBefore={() => void release()} />
           </div>
         </section>
       )}
@@ -752,9 +808,11 @@ export default function Dashboard({ page = "home" }: { page?: "home" | "read" })
               {t("Clear all")}
             </button>
           )}
-          <button className="quiet" disabled={!live || busy} onClick={() => faultAction(false)}>
-            {t("Read again")}
-          </button>
+          {live && (
+            <button className="quiet" disabled={busy} onClick={() => faultAction(false)}>
+              {t("Read again")}
+            </button>
+          )}
         </span>
       <details className="more-data">
         <summary>{t("More")}</summary>

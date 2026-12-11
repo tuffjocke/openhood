@@ -169,6 +169,11 @@ export function FirstRun({
 }) {
   const t = useT();
   const carText = selection.make && selection.model && selection.year ? `${selection.year} ${selection.make} ${selection.model}` : "";
+  const agentCar = {
+    name: carText,
+    ...(selection.make && selection.model && selection.year ? { details: { make: selection.make, model: selection.model, year: selection.year } } : {}),
+    profile: profile.id,
+  };
   // The demo runs on the start page while nothing else is connecting.
   // A profile without live readings (an airbag module) has nothing to show off: use standard OBD-II then.
   const showcase = profile.channels.length ? profile : (PROFILES.find((p) => p.generic) ?? profile);
@@ -328,7 +333,7 @@ export function FirstRun({
             <strong>{t("This browser can\u2019t read a car.")}</strong> {t("Let an AI on your computer read it, or use Chrome or Edge.")}
           </p>
           <div className="chooser-actions">
-            <AgentButton car={carText} untried={untried} />
+            <AgentButton car={agentCar} untried={untried} />
           </div>
         </>
       )}
@@ -351,7 +356,7 @@ export function FirstRun({
       <p className="step-line">{t(problem.message)}</p>
       <p className="step-line">{t("An AI can find out why and tell you what to do.")}</p>
       <div className="chooser-actions">
-        <AgentButton car={carText} problem={problem} />
+        <AgentButton car={agentCar} problem={problem} />
       </div>
       <p className="step-foot">
         <button className="link-button" onClick={start} disabled={!!connecting}>
@@ -411,9 +416,13 @@ export function FirstRun({
             onSelect={onSelect}
             keepOpen
             actions={() => (
-              <Link className="button big continue" href="/read">
-                {t("Continue")}
-              </Link>
+              <div className="home-go">
+                <Link className="button big continue" href="/read">
+                  {t("Continue")}
+                </Link>
+                {/* A car Openhood isn't proven on yet: an AI on this computer can read it, run the test and send it in. */}
+                {untried && device === "computer" && <AgentButton car={agentCar} goal="add" primary={false} />}
+              </div>
             )}
           />
         </div>

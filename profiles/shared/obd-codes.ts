@@ -720,6 +720,7 @@ egr("P0403", "Exhaust gas recirculation control circuit", "Electrical fault on t
 egr("P0404", "Exhaust gas recirculation control circuit range/performance", "The EGR valve isn't moving as it should", `${egrWhat} has a valve that sticks. Rough idle, less power and smoke.`);
 egr("P0405", "Exhaust gas recirculation sensor A circuit low", "EGR valve position reads too low", `${egrWhat} has a position sensor giving a bad signal. Less power and failed emissions tests.`);
 egr("P0406", "Exhaust gas recirculation sensor A circuit high", "EGR valve position reads too high", `${egrWhat} has a position sensor giving a bad signal. Less power and failed emissions tests.`);
+egr("P046C", "Exhaust gas recirculation sensor A circuit range/performance", "EGR valve sensor reading doesn't add up", `${egrWhat} has a sensor whose reading doesn't match what the valve should be doing. Often a sticking, sooted valve. Less power and failed emissions tests.`);
 
 const secondaryAir = (code: string, official: string, title: string) =>
   add(

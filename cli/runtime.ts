@@ -1,3 +1,4 @@
+import { adapterPorts, pickAdapterPort } from "./ports";
 import {
   advanceSteps,
   askOf,
@@ -84,10 +85,17 @@ class CheckRun {
   }
 }
 
+/** The one serial port that looks like an adapter (`--port auto`), or a UserError saying what to do. */
+export async function findAdapterPort(): Promise<string> {
+  const r = pickAdapterPort(await NodeSerialTransport.list());
+  if ("problem" in r) throw new UserError(r.problem);
+  return r.path;
+}
+
 export interface ConnectOptions {
   /** Profile id, e.g. "generic-obd2" or "land-rover-td5". */
   profile: string;
-  /** Serial port path, e.g. /dev/ttyUSB0 or COM3. Leave out to use the simulator. */
+  /** Serial port path, e.g. /dev/ttyUSB0 or COM3, or "auto" to find the adapter. Leave out to use the simulator. */
   port?: string;
   /** "auto" (default) detects the adapter. */
   adapter?: "auto" | AdapterKind;
@@ -303,9 +311,13 @@ export class Runtime {
     }));
   }
 
+  /** Serial ports, with the ones that look like an adapter marked (what --port auto picks from). */
   async ports() {
-    return (await NodeSerialTransport.list()).map((p) => ({
+    const list = await NodeSerialTransport.list();
+    const likely = new Set(adapterPorts(list).map((p) => p.path));
+    return list.map((p) => ({
       path: p.path,
+      adapter: likely.has(p.path),
       manufacturer: p.manufacturer,
       vendorId: p.vendorId,
       productId: p.productId,
@@ -319,6 +331,7 @@ export class Runtime {
   }
 
   async connect(o: ConnectOptions, { again = false } = {}) {
+    if (o.port === "auto") o = { ...o, port: await findAdapterPort() };
     if (!again) this.stopCheck();
     await this.drop();
     this.lastConnect = null;
