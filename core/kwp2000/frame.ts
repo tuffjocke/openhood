@@ -69,6 +69,29 @@ export function parseIso9141(raw: Uint8Array): Frame {
   return { raw, addressed: true, payload: raw.subarray(3, raw.length - 1) };
 }
 
+/** Longest ISO 9141-2 frame: 3 header bytes, at most 7 data bytes (SAE J1979), the checksum. */
+const ISO9141_MAX = 11;
+
+/**
+ * Split what came in before the line went quiet into ISO 9141-2 frames. Frames are told apart only
+ * by silence, so a late timer (a busy computer, a background tab) can hand over two at once: then
+ * each frame is the shortest run that ends in a good checksum and is followed by the same header.
+ */
+export function splitIso9141(raw: Uint8Array): Frame[] {
+  const valid = (b: Uint8Array) => b.length >= 5 && checksum(b, b.length - 1) === b[b.length - 1];
+  if (raw.length <= ISO9141_MAX && valid(raw)) return [parseIso9141(raw)];
+  for (let cut = 5; cut <= Math.min(ISO9141_MAX, raw.length - 5); cut++) {
+    const head = raw.subarray(0, cut);
+    if (!valid(head) || raw[cut] !== raw[0] || raw[cut + 1] !== raw[1]) continue;
+    try {
+      return [parseIso9141(head), ...splitIso9141(raw.subarray(cut))];
+    } catch {
+      // not a frame boundary after all: try a longer first frame
+    }
+  }
+  return [parseIso9141(raw)];
+}
+
 /** How many bytes follow the first (format) byte of a frame. */
 export function remainingLength(format: number) {
   return format & 0x80 ? (format & 0x3f) + 3 : format + 1;

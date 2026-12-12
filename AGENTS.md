@@ -317,7 +317,8 @@ Follow docs/adding-a-vehicle.md. In short:
   `dropAfter` / `staysQuiet` options play a car that goes quiet.
 - `link.init` can be "fast", "slow" (5-baud, about 2 s) or "auto" (fast, then slow). After a slow init
   the session switches to ISO 9141-2 framing when the key bytes say so (08 08 / 94 94): frames have no
-  length byte and are split by silence. Profiles never see framing; `connect` gets the InitResult.
+  length byte and are split by silence, and by checksum when a late timer hands over several at once.
+  Profiles never see framing; `connect` gets the InitResult.
 - Help for people lives on the site (/adapters, /disclaimer), not on GitHub. Use `next/link` for them.
   The start page comes back from the Openhood wordmark, and by itself after the demo.
 - A KKL-only profile is not probed for an ELM327 before connecting (no stray bytes on the K-line); the

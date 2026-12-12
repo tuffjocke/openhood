@@ -12,7 +12,7 @@ import { pidSupported, supportKey } from "@/profiles/generic-obd2/pids";
 import { decodeReadiness } from "@/profiles/generic-obd2/readiness";
 import { asMode01 } from "@/profiles/generic-obd2/freeze";
 import { createObdSimulator, type ObdFlavour } from "@/profiles/generic-obd2/simulator";
-import { iso9141Frame, iso9141Response } from "@/core/kwp2000/frame";
+import { iso9141Frame, iso9141Response, splitIso9141 } from "@/core/kwp2000/frame";
 import type { TrafficEvent } from "@/core/session";
 import { OBD_EXPLANATIONS, OBD_TITLES } from "@/profiles/shared/obd-codes";
 
@@ -107,6 +107,20 @@ describe("wake-up and framing", () => {
     assert.equal(hex(iso9141Response([0x41, 0x0c, 0x1a, 0xf8], 0x10)), "48 6B 10 41 0C 1A F8 22");
   });
 
+  it("splits ISO 9141-2 frames that came in before the line went quiet", () => {
+    const one = Uint8Array.from([0x48, 0x6b, 0x10, 0x41, 0x0c, 0x1a, 0xf8, 0x22]);
+    assert.deepEqual(splitIso9141(one).map((f) => hex(f.payload)), ["41 0C 1A F8"]);
+    // Two fault frames read as one when a timer fired late (the flaky test this fixes).
+    const two = Uint8Array.from([
+      0x48, 0x6b, 0x10, 0x43, 0x01, 0x71, 0x04, 0x20, 0x03, 0x00, 0x9f,
+      0x48, 0x6b, 0x10, 0x43, 0x04, 0x42, 0x00, 0x00, 0x00, 0x00, 0x4c,
+    ]);
+    assert.deepEqual(splitIso9141(two).map((f) => hex(f.payload)), ["43 01 71 04 20 03 00", "43 04 42 00 00 00 00"]);
+    const three = Uint8Array.from([...one, ...iso9141Response([0x41, 0x0d, 0x32], 0x10), ...one]);
+    assert.deepEqual(splitIso9141(three).map((f) => hex(f.payload)), ["41 0C 1A F8", "41 0D 32", "41 0C 1A F8"]);
+    assert.throws(() => splitIso9141(Uint8Array.from([...one.subarray(0, 7), 0x00])), /Bad ISO 9141 frame/);
+  });
+
   const flavours: [ObdFlavour, string, string][] = [
     ["kwp-fast", "fast", "C2 33 F1 01 0C F3"],
     ["kwp-slow", "kwp2000", "C2 33 F1 01 0C F3"],
@@ -127,6 +141,20 @@ describe("wake-up and framing", () => {
       await s.disconnect();
     });
   }
+
+  it("reads every ISO 9141-2 frame when a late timer hands over several at once", async () => {
+    const profile = { ...genericObd2, simulator: () => createObdSimulator("iso9141") };
+    const transport = new SimulatedTransport(profile);
+    const s = new Session(profile, transport);
+    await s.connect();
+    // Wait far longer for quiet than the gap between frames: the fault frames all arrive as one read.
+    const readUntilIdle = transport.readUntilIdle.bind(transport);
+    transport.readUntilIdle = (_idleMs, timeoutMs) => readUntilIdle(150, timeoutMs);
+    assert.equal((await s.readFaults()).length, 4);
+    const v = await s.readGroup("rpm");
+    assert.ok(v.rpm > 500 && v.rpm < 7000, `rpm ${v.rpm}`);
+    await s.disconnect();
+  });
 });
 
 describe("plain-language code explanations", () => {
