@@ -4,7 +4,7 @@ import {
   iso9141Frame,
   NegativeResponse,
   parseFrame,
-  parseIso9141,
+  splitIso9141,
   positive,
   remainingLength,
   shortFrame,
@@ -25,6 +25,8 @@ const RESPONSE_TIMEOUT_MS = 300;
 export class KlineLink implements Link {
   init: InitResult = { kind: "fast" };
   readonly adapter: "kkl" | "simulator";
+  /** ISO 9141-2 frames that came in together with the one already read. */
+  private queued: Uint8Array[] = [];
 
   constructor(
     private profile: VehicleProfile,
@@ -107,6 +109,7 @@ export class KlineLink implements Link {
         ? addressedFrame(payload, addresses.ecu, addresses.tester, addressMode, this.profile.link.lengthOffset)
         : shortFrame(payload);
     this.transport.flush(); // drop late answers from earlier requests
+    this.queued = [];
     this.onTraffic({ t: performance.now(), dir: "tx", bytes: msg, note: opts.note, private: identifies(payload) });
     await this.transport.write(msg, this.profile.link.interByteMs);
   }
@@ -115,9 +118,19 @@ export class KlineLink implements Link {
   private async readFrame(timeoutMs: number): Promise<Uint8Array> {
     if (this.iso9141) {
       // No length byte: a frame ends when the line goes quiet (P1 max 20 ms between bytes).
-      const raw = await this.transport.readUntilIdle(20, timeoutMs);
-      this.onTraffic({ t: performance.now(), dir: "rx", bytes: raw });
-      return parseIso9141(raw).payload;
+      if (!this.queued.length) {
+        const raw = await this.transport.readUntilIdle(20, timeoutMs);
+        let frames;
+        try {
+          frames = splitIso9141(raw);
+        } catch (e) {
+          this.onTraffic({ t: performance.now(), dir: "rx", bytes: raw });
+          throw e;
+        }
+        for (const f of frames) this.onTraffic({ t: performance.now(), dir: "rx", bytes: f.raw });
+        this.queued = frames.map((f) => f.payload);
+      }
+      return this.queued.shift()!;
     }
     const head = await this.transport.read(1, timeoutMs);
     const offset = head[0] & 0x80 ? (this.profile.link.lengthOffset ?? 0) : 0;
